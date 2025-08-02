@@ -1,0 +1,146 @@
+version: '3.8'
+
+services:
+  # Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: amath-postgres
+    environment:
+      POSTGRES_DB: amath
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./services/user-service/migrations:/docker-entrypoint-initdb.d/01-user
+      - ./services/game-service/migrations:/docker-entrypoint-initdb.d/02-game
+    networks:
+      - amath-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis
+  redis:
+    image: redis:7-alpine
+    container_name: amath-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - amath-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # User Service
+  user-service:
+    build:
+      context: .
+      dockerfile: deployments/docker/user-service.Dockerfile
+    container_name: amath-user-service
+    ports:
+      - "9001:9001"
+    environment:
+      - SERVER_PORT=9001
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432
+      - DATABASE_USERNAME=postgres
+      - DATABASE_PASSWORD=postgres
+      - DATABASE_DATABASE_NAME=amath
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - JWT_SECRET_KEY=your-super-secret-jwt-key-change-in-production
+      - ENVIRONMENT=development
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - amath-network
+    restart: unless-stopped
+
+  # Game Service
+  game-service:
+    build:
+      context: .
+      dockerfile: deployments/docker/game-service.Dockerfile
+    container_name: amath-game-service
+    ports:
+      - "9002:9002"
+    environment:
+      - SERVER_PORT=9002
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432
+      - DATABASE_USERNAME=postgres
+      - DATABASE_PASSWORD=postgres
+      - DATABASE_DATABASE_NAME=amath
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - ENVIRONMENT=development
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - amath-network
+    restart: unless-stopped
+
+  # Match Service
+  match-service:
+    build:
+      context: .
+      dockerfile: deployments/docker/match-service.Dockerfile
+    container_name: amath-match-service
+    ports:
+      - "9003:9003"
+    environment:
+      - SERVER_PORT=9003
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - ENVIRONMENT=development
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - amath-network
+    restart: unless-stopped
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: .
+      dockerfile: deployments/docker/api-gateway.Dockerfile
+    container_name: amath-api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - SERVER_PORT=8080
+      - GRPC_USER_SERVICE_ADDR=user-service:9001
+      - GRPC_GAME_SERVICE_ADDR=game-service:9002
+      - GRPC_MATCH_SERVICE_ADDR=match-service:9003
+      - JWT_SECRET_KEY=your-super-secret-jwt-key-change-in-production
+      - ENVIRONMENT=development
+    depends_on:
+      - user-service
+      - game-service
+      - match-service
+    networks:
+      - amath-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  amath-network:
+    driver: bridge

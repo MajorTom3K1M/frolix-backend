@@ -1,0 +1,122 @@
+syntax = "proto3";
+
+package game;
+option go_package = "github.com/amath/backend/api/proto/game";
+
+import "google/protobuf/timestamp.proto";
+
+// Game state enums
+enum GameStatus {
+  WAITING = 0;
+  IN_PROGRESS = 1;
+  FINISHED = 2;
+  ABORTED = 3;
+}
+
+enum TileType {
+  NUMBER = 0;
+  OPERATOR = 1;
+  EQUALS = 2;
+}
+
+// Board and game structures
+message Tile {
+  string id = 1;
+  TileType type = 2;
+  string value = 3;
+  int32 points = 4;
+}
+
+message BoardPosition {
+  int32 row = 1;
+  int32 col = 2;
+  Tile tile = 3;
+}
+
+message Move {
+  string id = 1;
+  string player_id = 2;
+  repeated BoardPosition positions = 3;
+  string equation = 4;
+  int32 points_scored = 5;
+  google.protobuf.Timestamp timestamp = 6;
+}
+
+message Player {
+  string id = 1;
+  string username = 2;
+  int32 score = 3;
+  repeated Tile hand = 4;
+  bool is_turn = 5;
+}
+
+message GameState {
+  string id = 1;
+  repeated Player players = 2;
+  repeated BoardPosition board = 3;
+  GameStatus status = 4;
+  string current_player_id = 5;
+  repeated Move moves = 6;
+  repeated Tile tile_bag = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp updated_at = 9;
+}
+
+// Request/Response messages
+message CreateGameRequest {
+  string creator_id = 1;
+  repeated string player_ids = 2;
+}
+
+message CreateGameResponse {
+  GameState game = 1;
+}
+
+message MakeMoveRequest {
+  string game_id = 1;
+  string player_id = 2;
+  repeated BoardPosition positions = 3;
+}
+
+message MakeMoveResponse {
+  GameState game = 1;
+  Move move = 2;
+  bool valid = 3;
+  string error_message = 4;
+}
+
+message GetGameStateRequest {
+  string game_id = 1;
+}
+
+message GetGameStateResponse {
+  GameState game = 1;
+}
+
+message EndGameRequest {
+  string game_id = 1;
+  string reason = 2;
+}
+
+message EndGameResponse {
+  GameState game = 1;
+}
+
+message DrawTilesRequest {
+  string game_id = 1;
+  string player_id = 2;
+  int32 count = 3;
+}
+
+message DrawTilesResponse {
+  repeated Tile tiles = 1;
+}
+
+// Game service definition
+service GameService {
+  rpc CreateGame(CreateGameRequest) returns (CreateGameResponse);
+  rpc MakeMove(MakeMoveRequest) returns (MakeMoveResponse);
+  rpc GetGameState(GetGameStateRequest) returns (GetGameStateResponse);
+  rpc EndGame(EndGameRequest) returns (EndGameResponse);
+  rpc DrawTiles(DrawTilesRequest) returns (DrawTilesResponse);
+}

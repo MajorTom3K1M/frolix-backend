@@ -1,0 +1,111 @@
+syntax = "proto3";
+
+package match;
+option go_package = "github.com/amath/backend/api/proto/match";
+
+import "google/protobuf/timestamp.proto";
+
+// Match making enums
+enum MatchStatus {
+  SEARCHING = 0;
+  MATCHED = 1;
+  GAME_STARTED = 2;
+  CANCELLED = 3;
+}
+
+enum QueueType {
+  CASUAL = 0;
+  RANKED = 1;
+  TOURNAMENT = 2;
+}
+
+// Queue and match structures
+message QueueEntry {
+  string user_id = 1;
+  string username = 2;
+  int32 rating = 3;
+  QueueType queue_type = 4;
+  google.protobuf.Timestamp joined_at = 5;
+}
+
+message Match {
+  string id = 1;
+  repeated string player_ids = 2;
+  MatchStatus status = 3;
+  QueueType queue_type = 4;
+  string game_id = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp expires_at = 7;
+}
+
+// Request/Response messages
+message JoinQueueRequest {
+  string user_id = 1;
+  QueueType queue_type = 2;
+}
+
+message JoinQueueResponse {
+  bool success = 1;
+  string message = 2;
+  QueueEntry queue_entry = 3;
+}
+
+message LeaveQueueRequest {
+  string user_id = 1;
+}
+
+message LeaveQueueResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message FindMatchRequest {
+  QueueType queue_type = 1;
+  int32 max_rating_difference = 2;
+}
+
+message FindMatchResponse {
+  Match match = 1;
+  bool found = 2;
+}
+
+message GetQueueStatusRequest {
+  string user_id = 1;
+}
+
+message GetQueueStatusResponse {
+  bool in_queue = 1;
+  QueueEntry queue_entry = 2;
+  int32 estimated_wait_time = 3;
+}
+
+message AcceptMatchRequest {
+  string user_id = 1;
+  string match_id = 2;
+}
+
+message AcceptMatchResponse {
+  bool success = 1;
+  string game_id = 2;
+  string message = 3;
+}
+
+message DeclineMatchRequest {
+  string user_id = 1;
+  string match_id = 2;
+}
+
+message DeclineMatchResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// Match service definition
+service MatchService {
+  rpc JoinQueue(JoinQueueRequest) returns (JoinQueueResponse);
+  rpc LeaveQueue(LeaveQueueRequest) returns (LeaveQueueResponse);
+  rpc FindMatch(FindMatchRequest) returns (FindMatchResponse);
+  rpc GetQueueStatus(GetQueueStatusRequest) returns (GetQueueStatusResponse);
+  rpc AcceptMatch(AcceptMatchRequest) returns (AcceptMatchResponse);
+  rpc DeclineMatch(DeclineMatchRequest) returns (DeclineMatchResponse);
+}

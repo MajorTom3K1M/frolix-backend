@@ -1,0 +1,44 @@
+# A-Math Backend Configuration
+environment: development
+
+server:
+  host: 0.0.0.0
+  port: 8080
+  read_timeout: 30
+  write_timeout: 30
+  shutdown_timeout: 30
+
+database:
+  host: localhost
+  port: 5432
+  username: postgres
+  password: postgres
+  database_name: amath
+  ssl_mode: disable
+  max_open_conns: 25
+  max_idle_conns: 5
+  conn_max_lifetime: 300
+
+redis:
+  host: localhost
+  port: 6379
+  password: ""
+  database: 0
+  pool_size: 10
+  min_idle_conns: 2
+  conn_max_idle_time: 300
+
+jwt:
+  secret_key: your-super-secret-jwt-key-change-in-production
+  expiration_time: 86400  # 24 hours in seconds
+  issuer: amath-backend
+
+grpc:
+  user_service_addr: localhost:9001
+  game_service_addr: localhost:9002
+  match_service_addr: localhost:9003
+
+logger:
+  level: info
+  format: json
+  output_path: stdout
